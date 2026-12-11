@@ -13,6 +13,8 @@ interface Fixture {
   thread?: string;
   unsubscribe?: boolean;
   invite?: boolean;
+  /** not in the inbox (older history) */
+  archived?: boolean;
   /** expected detector output, used by tests */
   expect?: { stage: string | null; company?: string; role?: string };
 }
@@ -432,10 +434,111 @@ Ferrous Robotics Recruiting`,
   },
 ];
 
+// ── Older history (archived) so the Insights page has a realistic 12-week sample ──
+// Each story: [company, channel, role, applied N days ago, ...replies as [stage, days after applying]]
+type Channel = "linkedin" | "greenhouse" | "lever" | "workday" | "referral";
+type Story = [string, Channel, string, number, ...[("rejected" | "assessment" | "interview"), number][]];
+
+const HISTORY: Story[] = [
+  // LinkedIn Easy Apply: lots of volume, very few replies
+  ["Arclight", "linkedin", "Software Engineer", 84],
+  ["Bramble Health", "linkedin", "Backend Engineer", 80],
+  ["Cinder Labs", "linkedin", "Frontend Developer", 73, ["rejected", 12]],
+  ["Driftwood AI", "linkedin", "ML Engineer Intern", 66],
+  ["Emberly", "linkedin", "Full Stack Developer", 59],
+  ["Foxglove Pay", "linkedin", "Software Engineer", 52],
+  ["Granite Cloud", "linkedin", "Cloud Engineer", 45],
+  ["Harbor Logic", "linkedin", "Data Engineer", 38],
+  // Company careers sites: moderate reply rate
+  ["Ironleaf", "greenhouse", "Software Engineer Intern", 82, ["rejected", 5]],
+  ["Juniper Analytics", "lever", "Data Analyst", 76],
+  ["Kitepost", "workday", "Backend Developer", 70, ["assessment", 6], ["interview", 14], ["rejected", 24]],
+  ["Lanternfly", "greenhouse", "Frontend Engineer", 63, ["rejected", 9]],
+  ["Meridian Ops", "lever", "DevOps Engineer", 57],
+  ["Nimbus Freight", "workday", "Software Developer", 49, ["assessment", 4], ["rejected", 13]],
+  ["Oakline", "greenhouse", "Platform Engineer", 42, ["rejected", 15]],
+  ["Pebble Robotics", "lever", "Embedded Engineer", 35, ["assessment", 7], ["interview", 15], ["rejected", 22]],
+  ["Quillstack", "workday", "Software Engineer", 28],
+  // Referrals: few, but most get a human reply
+  ["Riverbend Games", "referral", "Gameplay Programmer", 78, ["interview", 3], ["rejected", 12]],
+  ["Saltwater Data", "referral", "Data Scientist", 61, ["rejected", 2]],
+  ["Thistle Security", "referral", "Security Engineer", 47, ["interview", 5], ["rejected", 16]],
+  ["Umbra Studio", "referral", "Frontend Engineer", 33, ["interview", 4], ["rejected", 11]],
+  ["Verdant Energy", "referral", "Software Engineer", 26],
+];
+
+const ATS_SENDER: Record<Exclude<Channel, "linkedin" | "referral">, string> = {
+  greenhouse: "no-reply@us.greenhouse-mail.io",
+  lever: "no-reply@hire.lever.co",
+  workday: "careers@myworkday.com",
+};
+const RECRUITERS = ["Maya Chen", "Daniel Osei", "Lena Fischer", "Arjun Mehta", "Sofia Rossi"];
+
+function historyFixtures(): Fixture[] {
+  const out: Fixture[] = [];
+  HISTORY.forEach(([company, channel, role, appliedAgo, ...replies], i) => {
+    const domain = `${company.toLowerCase().replace(/[^a-z]/g, "")}.example`;
+    const recruiter = RECRUITERS[i % RECRUITERS.length];
+    const recruiterFrom = `${recruiter} <${recruiter.split(" ")[0].toLowerCase()}@${domain}>`;
+    const thread = `h${i}`;
+    const base = { thread, labels: ["CATEGORY_UPDATES"], archived: true };
+
+    if (channel === "linkedin") {
+      out.push({
+        ...base, from: "LinkedIn <jobs-noreply@linkedin.com>", daysAgo: appliedAgo,
+        subject: `Alex, your application was sent to ${company}`,
+        body: `Your application was sent to ${company}\n\n${role}\n${company} · Remote\n\nApplied on LinkedIn. You can track your application in My Jobs.`,
+        expect: { stage: "applied", company },
+      });
+    } else if (channel === "referral") {
+      out.push({
+        ...base, from: recruiterFrom, daysAgo: appliedAgo,
+        subject: `Your referral for ${role} at ${company}`,
+        body: `Hi Alex,\n\nThank you for your application for the ${role} role at ${company}. Your friend referred you, and we have received your application. I'll review it this week.\n\n${recruiter}\nRecruiter, ${company}`,
+        expect: { stage: "applied", company },
+      });
+    } else {
+      out.push({
+        ...base, from: `${company} <${ATS_SENDER[channel]}>`, daysAgo: appliedAgo,
+        subject: `Thank you for applying to ${company}`,
+        body: `Hi Alex,\n\nThank you for applying for the ${role} position at ${company}. We have received your application and our team will review it shortly.\n\n${company} Recruiting`,
+        expect: { stage: "applied", company },
+      });
+    }
+
+    const replyFrom = channel === "referral" ? recruiterFrom
+      : channel === "linkedin" ? `${company} Recruiting <recruiting@${domain}>`
+      : `${company} <${ATS_SENDER[channel]}>`;
+    for (const [stage, after] of replies) {
+      const daysAgo = appliedAgo - after;
+      if (stage === "rejected") {
+        out.push({
+          ...base, from: replyFrom, daysAgo, subject: `Update on your ${company} application`,
+          body: `Hi Alex,\n\nThank you for your interest in the ${role} role at ${company}. Unfortunately, we will not be moving forward with your application at this time.\n\nBest,\n${company} Recruiting`,
+          expect: { stage: "rejected", company },
+        });
+      } else if (stage === "assessment") {
+        out.push({
+          ...base, from: replyFrom, daysAgo, subject: `${company}: online assessment for ${role}`,
+          body: `Hi Alex,\n\nThanks for applying to ${company}. As a next step, please complete the online assessment for the ${role} role on HackerRank.\n\n${company} Recruiting`,
+          expect: { stage: "assessment", company },
+        });
+      } else {
+        out.push({
+          ...base, from: replyFrom, daysAgo, subject: `Interview invitation: ${role} at ${company}`,
+          body: `Hi Alex,\n\nWe would like to invite you to a technical interview for the ${role} role at ${company}. Please share your availability for next week.\n\n${company} Recruiting`,
+          expect: { stage: "interview", company },
+        });
+      }
+    }
+  });
+  return out;
+}
+
 export const DEMO_ACCOUNT = { _id: "demo", email: "alex.demo@example.com", name: "Alex (demo)" };
 
 export function demoEmails(now = Date.now()): (RawEmail & { expect?: Fixture["expect"] })[] {
-  return F.map((f, i) => {
+  return [...F, ...historyFixtures()].map((f, i) => {
     const { name, email } = parseFromHeader(f.from);
     // spread same-day emails across the day so ordering is stable
     const date = new Date(now - f.daysAgo * 86400e3 - i * 37 * 60e3).toISOString();
@@ -450,7 +553,7 @@ export function demoEmails(now = Date.now()): (RawEmail & { expect?: Fixture["ex
       date,
       snippet: f.body.replace(/\s+/g, " ").slice(0, 140),
       bodyText: f.body,
-      labelIds: ["INBOX", ...(f.labels || [])],
+      labelIds: [...(f.archived ? [] : ["INBOX"]), ...(f.labels || [])],
       listUnsubscribe: f.unsubscribe ? "<mailto:unsubscribe@example.com>" : undefined,
       hasCalendarInvite: f.invite,
       expect: f.expect,

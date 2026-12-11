@@ -32,6 +32,9 @@
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--brand);
+  --color-chart: var(--chart);
+  --color-chart-muted: var(--chart-muted);
+  --color-chart-track: var(--chart-track);
 
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -51,6 +54,9 @@
   --brand-foreground: #ffffff;
   --brand-soft: #e3f2ed;
   --danger: #c2410c;
+  --chart: #00876a;
+  --chart-muted: #d6d3ce;
+  --chart-track: #e7f2ee;
   color-scheme: light;
 }
 
@@ -66,6 +72,9 @@
   --brand-foreground: #06231b;
   --brand-soft: #12302a;
   --danger: #f08a5d;
+  --chart: #2fb48f;
+  --chart-muted: #3a3a3f;
+  --chart-track: #1b3a32;
   color-scheme: dark;
 }
 

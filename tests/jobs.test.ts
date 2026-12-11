@@ -41,10 +41,13 @@ describe("mergeDetection", () => {
   const byKey = (c: string) => apps.find((a) => a.companyKey === companyKey(c))!;
 
   it("groups emails into one application per company", () => {
-    expect(apps.map((a) => a.company).sort()).toEqual(
-      ["Brightloop", "Fernway", "Ferrous Robotics", "Halcyon Games", "Kestrel AI", "Lumenary", "Mosaic Studio",
-        "Northwind Labs", "Orbitpay", "Parcelwise", "Quanta Health", "Tidewater Systems"].sort()
-    );
+    const names = apps.map((a) => a.company);
+    for (const c of ["Brightloop", "Fernway", "Ferrous Robotics", "Halcyon Games", "Kestrel AI", "Lumenary", "Mosaic Studio",
+      "Northwind Labs", "Orbitpay", "Parcelwise", "Quanta Health", "Tidewater Systems", "Kitepost", "Riverbend Games"]) {
+      expect(names).toContain(c);
+    }
+    expect(new Set(names).size).toBe(names.length); // one application per company
+    expect(apps).toHaveLength(34);
     expect(byKey("Northwind Labs").events).toHaveLength(4);
   });
 
@@ -65,14 +68,14 @@ describe("mergeDetection", () => {
 
   it("computes pipeline stats", () => {
     const s = pipelineStats(apps, NOW);
-    expect(s.total).toBe(12);
+    expect(s.total).toBe(34);
     expect(s.offers).toBe(1);
   });
 
   it("does not duplicate events when the same email is merged twice", () => {
     const e = emails.find((x) => x.subject === "Thanks for applying to Kestrel AI")!;
     mergeDetection(apps, e, detectJob(e), { accountId: "demo", newId: () => "dup" });
-    expect(apps).toHaveLength(12);
+    expect(apps).toHaveLength(34);
     expect(byKey("Kestrel AI").events).toHaveLength(3);
   });
 });

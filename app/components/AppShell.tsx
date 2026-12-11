@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useEffect, type ReactNode } from "react";
-import { BriefcaseBusiness, Check, ChevronsUpDown, Inbox, LogOut, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { BriefcaseBusiness, ChartColumn, Check, ChevronsUpDown, Inbox, LogOut, Plus, Trash2, TriangleAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { DataProvider, useData } from "./data";
@@ -29,6 +29,7 @@ export function Logo({ className }: { className?: string }) {
 
 const NAV = [
   { href: "/jobs", label: "Job tracker", icon: BriefcaseBusiness },
+  { href: "/insights", label: "Insights", icon: ChartColumn },
   { href: "", label: "Inbox", icon: Inbox },
 ];
 
@@ -49,7 +50,7 @@ function NavLinks({ base, compact }: { base: string; compact?: boolean }) {
             )}
           >
             <Icon className="size-4" />
-            {label}
+            <span className={cn(compact && !active && "sr-only sm:not-sr-only")}>{label}</span>
           </Link>
         );
       })}
