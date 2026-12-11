@@ -169,8 +169,14 @@ export async function listMessageIds(
  * second per user, shared between the inbox and a running sync).
  * A single broken message is skipped, but if most fail the error is thrown so the
  * caller never mistakes a failed load for an empty mailbox.
+ * With `partial`, being rate-limited returns what was loaded so far (`limited: true`)
+ * instead of throwing, so long jobs like a sync can keep their progress.
  */
 export async function getMessages(account: AccountDoc, ids: string[], concurrency = 5) {
+  return (await getMessagesPartial(account, ids, concurrency, false)).messages;
+}
+
+export async function getMessagesPartial(account: AccountDoc, ids: string[], concurrency = 5, partial = true) {
   const out: (ReturnType<typeof parseMessage> | null)[] = new Array(ids.length).fill(null);
   let firstError: unknown = null;
   let failed = 0;
@@ -194,8 +200,10 @@ export async function getMessages(account: AccountDoc, ids: string[], concurrenc
       }
     })
   );
+  const messages = out.filter((m): m is NonNullable<typeof m> => m !== null);
+  if (partial && rateLimited > 0 && messages.length) return { messages, limited: true };
   if (rateLimited >= 3 || (ids.length && failed > ids.length / 2)) throw firstError;
-  return out.filter((m): m is NonNullable<typeof m> => m !== null);
+  return { messages, limited: false };
 }
 
 export async function modifyMessage(account: AccountDoc, id: string, action: EmailAction) {

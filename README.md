@@ -11,7 +11,8 @@ Intent connects to Gmail and **builds a job-application tracker automatically**.
 - **Automatic pipeline.** Emails are classified into *Applied → Assessment → Interview → Offer / Rejected* and merged into one card per application.
 - **Works without AI.** The core is a deterministic rules engine: it knows 35+ hiring platforms (Greenhouse, Lever, Workday, Ashby, HackerRank, Codility, LinkedIn…) and extracts company, role, stage and deadlines. An LLM is optional and is only called when the rules are unsure.
 - **Deadline radar.** Phrases like "complete within 72 hours" or "the link expires on December 14" become countdowns on the card.
-- **Follow-up nudges.** Applications with no reply for 21 days are flagged, with a pre-written follow-up opened in Gmail compose.
+- **Follow-ups written for you.** Applications that go quiet (21 days after applying, 10 after an assessment, 7 after an interview) are flagged. One click writes a follow-up for that stage, addressed to the recruiter who last wrote (never a no-reply address), and saves it as a **Gmail draft in the same thread**. Nothing is sent automatically. After a rejection it offers a polite request for feedback instead.
+- **Insights.** A funnel from applied to offer, reply rate by channel (LinkedIn, careers sites, job boards, referrals), how long replies take, weekly activity, and plain-English findings such as "Referrals work best for you: 7 of 8 got a reply, compared with 1 of 9 on LinkedIn".
 - **Corrections stick.** Drag a card to another stage, rename it, or remove it. Manual changes are never overwritten by the next sync.
 - **Smart inbox.** Every email gets a summary, a label *and the reason for that label*. You can triage with the keyboard (`j`/`k`, `e`, `s`, `u`, `#`).
 - **Light and dark themes**, responsive layout, multiple Gmail accounts.
@@ -41,7 +42,7 @@ Gmail ──search query──▶ candidate emails ──▶ rules engine ──
 - [`lib/jobs/refine.ts`](lib/jobs/refine.ts): optional LLM pass for low-confidence results
 - [`lib/insights.ts`](lib/insights.ts): caching and incremental sync. Each email is analysed once, and removed applications are remembered so they aren't recreated.
 
-The detector is covered by tests over a fixture inbox that includes deliberate traps: job alerts, "interview tips" newsletters, loan applications and promotional "offers".
+The detector is covered by tests over a fixture inbox that includes deliberate traps: job alerts, "interview tips" newsletters, loan applications and promotional "offers". Job boards and practice sites must mention *your* application to count, so their contests, digests, salary reports and course ads are ignored. When the rules improve, the next sync re-checks emails already on the board and removes applications they no longer support, except ones you've edited.
 
 ```bash
 npm test

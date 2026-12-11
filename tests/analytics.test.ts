@@ -22,7 +22,7 @@ const ev = (stage: JobEvent["stage"], date: string, fromEmail = "x@company.examp
 const app = (events: JobEvent[], extra: Partial<JobApplication> = {}): JobApplication => ({
   id: "1", accountId: "a", company: "C", companyKey: "c", role: null, stage: "applied", stageLocked: false,
   appliedAt: events[0].date, lastActivityAt: events[events.length - 1].date, nextDeadline: null, ats: null,
-  notes: "", archived: false, events, ...extra,
+  notes: "", archived: false, followedUpAt: null, events, ...extra,
 });
 
 describe("per-application facts", () => {

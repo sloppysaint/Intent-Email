@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, BellRing, BriefcaseBusiness, CalendarClock, RefreshCw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
-import { useData } from "../data";
+import { useData, type FollowUpRequest } from "../data";
 import { Button, EmptyState, Kbd, Skeleton } from "../ui/primitives";
 import { JOB_STAGES, type JobApplication, type JobStage } from "@/lib/types";
 import { STAGE_META, DOTS } from "@/lib/ui-meta";
-import { daysSince, needsFollowUp, pipelineStats } from "@/lib/jobs/merge";
+import { daysSince, needsFollowUp, pipelineStats, quietSince } from "@/lib/jobs/merge";
 import { dueLabel, timeAgo } from "@/lib/format";
 import { JobDrawer } from "./JobDrawer";
 
@@ -46,11 +46,14 @@ export function JobsView() {
       const r = await source.sync(account._id);
       await load();
       if (!quiet) {
-        toast.success(
-          r.created || r.updated
-            ? `Found ${r.created} new application${r.created === 1 ? "" : "s"}${r.updated ? `, updated ${r.updated}` : ""}`
-            : `Up to date · checked ${r.scanned} email${r.scanned === 1 ? "" : "s"}`
-        );
+        const parts = [
+          r.created && `found ${r.created} new application${r.created === 1 ? "" : "s"}`,
+          r.updated && `updated ${r.updated}`,
+          r.removed && `removed ${r.removed} that ${r.removed === 1 ? "wasn't a real application" : "weren't real applications"}`,
+        ].filter(Boolean) as string[];
+        if (r.incomplete) parts.push("more emails left to check, sync again to continue");
+        const msg = parts.join(", ");
+        toast.success(msg ? msg[0].toUpperCase() + msg.slice(1) : `Up to date · checked ${r.scanned} email${r.scanned === 1 ? "" : "s"}`);
       }
     } catch (e) {
       toast.error((e as Error).message);
@@ -93,6 +96,12 @@ export function JobsView() {
       toast.error((e as Error).message);
     }
   }, [source, jobs]);
+
+  const followUp = useCallback(async (id: string, req: FollowUpRequest) => {
+    const r = await source.draftFollowUp(id, req);
+    setJobs((js) => js?.map((j) => (j.id === id ? r.job : j)) ?? js);
+    return { draftUrl: r.draftUrl };
+  }, [source]);
 
   const remove = useCallback(async (id: string) => {
     setOpenId(null);
@@ -269,10 +278,12 @@ export function JobsView() {
         <JobDrawer
           job={open}
           accountEmail={account.email}
+          senderName={account.name}
           demo={source.mode === "demo"}
           onClose={() => setOpenId(null)}
           onUpdate={(patch) => update(open.id, patch)}
           onDelete={() => remove(open.id)}
+          onFollowUp={(req) => followUp(open.id, req)}
         />
       )}
     </div>
@@ -322,7 +333,7 @@ function JobCard({ job, now, onOpen }: { job: JobApplication; now: number; onOpe
         )}
         {stale && (
           <span className="inline-flex h-5 items-center gap-1 rounded bg-subtle px-1.5 font-medium text-foreground/80">
-            <BellRing className="size-3" /> No reply · {daysSince(job.lastActivityAt, now)}d
+            <BellRing className="size-3" /> No reply · {daysSince(quietSince(job), now)}d
           </span>
         )}
         {job.stageLocked && (

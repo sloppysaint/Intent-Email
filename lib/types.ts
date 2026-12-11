@@ -118,6 +118,8 @@ export interface JobApplication {
   ats: string | null;
   notes: string;
   archived: boolean;
+  /** When the user last drafted a follow-up from the app (snoozes the follow-up nudge). */
+  followedUpAt: string | null;
   events: JobEvent[];
 }
 
@@ -136,5 +138,9 @@ export interface SyncResult {
   jobEmails: number;
   created: number;
   updated: number;
+  /** Applications removed because improved rules no longer see them as job emails. */
+  removed?: number;
+  /** More emails are left to check; syncing again continues where this one stopped. */
+  incomplete?: boolean;
   aiUsed: boolean;
 }

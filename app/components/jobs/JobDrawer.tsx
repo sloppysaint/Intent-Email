@@ -1,45 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, BellRing, CalendarClock, ExternalLink, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, BellRing, CalendarClock, ExternalLink, MailPlus, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "../ui/primitives";
 import { JOB_STAGES, type JobApplication } from "@/lib/types";
 import { DOTS, STAGE_META, TONES } from "@/lib/ui-meta";
-import { daysSince, needsFollowUp } from "@/lib/jobs/merge";
-import { dueLabel, gmailCompose, gmailLink, timeAgo } from "@/lib/format";
-import type { JobPatch } from "../data";
-
-function followUpDraft(job: JobApplication) {
-  const role = job.role ? `the ${job.role} role` : "the open role";
-  const human = job.events.find((e) => !/no-?reply|notifications?|jobs-noreply|alerts?@/i.test(e.fromEmail));
-  return {
-    to: human?.fromEmail ?? "",
-    subject: `Following up on my application for ${job.role ?? "the role"} at ${job.company}`,
-    body: `Hi${human ? " " + human.fromName.split(" ")[0] : ""},
-
-I applied for ${role} at ${job.company} on ${new Date(job.appliedAt).toLocaleDateString(undefined, { month: "long", day: "numeric" })} and wanted to follow up. I'm still very interested in the position and would be glad to share anything else that would help with the review.
-
-Thank you for your time,
-`,
-  };
-}
+import { daysSince, GIVE_UP_DAYS, needsFollowUp, quietSince } from "@/lib/jobs/merge";
+import { canFollowUp } from "@/lib/jobs/followup";
+import { dueLabel, gmailLink, timeAgo } from "@/lib/format";
+import type { FollowUpRequest, JobPatch } from "../data";
+import { FollowUpComposer } from "./FollowUpComposer";
 
 export function JobDrawer({
-  job, accountEmail, demo, onClose, onUpdate, onDelete,
+  job, accountEmail, senderName, demo, onClose, onUpdate, onDelete, onFollowUp,
 }: {
   job: JobApplication;
   accountEmail: string;
+  senderName: string;
   demo: boolean;
+  onFollowUp: (req: FollowUpRequest) => Promise<{ draftUrl: string | null }>;
   onClose: () => void;
   onUpdate: (patch: JobPatch) => void;
   onDelete: () => void;
 }) {
   const [notes, setNotes] = useState(job.notes);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [composing, setComposing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => setNotes(job.notes), [job.id, job.notes]);
+  useEffect(() => setComposing(false), [job.id]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -50,7 +41,8 @@ export function JobDrawer({
   const saveNotes = () => notes !== job.notes && onUpdate({ notes });
   const due = job.nextDeadline ? dueLabel(job.nextDeadline) : null;
   const followUp = needsFollowUp(job);
-  const draft = followUpDraft(job);
+  const followUpKind = canFollowUp(job);
+  const followedUpLast = !!job.followedUpAt && quietSince(job) === job.followedUpAt;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal aria-label={`${job.company} application`}>
@@ -134,25 +126,46 @@ export function JobDrawer({
               </div>
             </div>
           )}
-          {followUp && (
+          {composing ? (
+            <FollowUpComposer
+              key={job.id}
+              job={job}
+              senderName={senderName}
+              demo={demo}
+              onSave={onFollowUp}
+              onClose={() => setComposing(false)}
+            />
+          ) : followUp ? (
             <div className="mt-4 rounded-lg border border-border p-3 text-[13px]">
               <div className="flex items-start gap-2.5">
                 <BellRing className="mt-0.5 size-4 shrink-0 text-brand" />
                 <div className="flex-1">
-                  <div className="font-medium">No reply in {daysSince(job.lastActivityAt)} days</div>
-                  <div className="text-muted-foreground">A short, polite follow-up often gets a response.</div>
+                  <div className="font-medium">
+                    No reply in {daysSince(quietSince(job))} days{followedUpLast ? " since your follow-up" : ""}
+                  </div>
+                  <div className="text-muted-foreground">
+                    {followedUpLast ? "One more short nudge is fine. After that, it's usually time to move on." : "A short, polite follow-up often gets a response."}
+                  </div>
                 </div>
               </div>
-              <a
-                href={gmailCompose(demo ? "" : accountEmail, draft.to, draft.subject, draft.body)}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-[13px] font-medium text-brand-foreground hover:brightness-110"
-              >
-                <Send className="size-3.5" /> Draft follow-up in Gmail
-              </a>
+              <Button size="sm" variant="primary" className="mt-3" icon={<MailPlus className="size-3.5" />} onClick={() => setComposing(true)}>
+                Write follow-up
+              </Button>
             </div>
-          )}
+          ) : followUpKind && !job.archived ? (
+            <div className="mt-4 flex items-center justify-between gap-3 text-[13px]">
+              <span className="text-muted-foreground">
+                {followUpKind === "feedback"
+                  ? "Recruiters often share feedback if you ask."
+                  : daysSince(quietSince(job)) >= GIVE_UP_DAYS
+                    ? `No reply in ${daysSince(quietSince(job))} days. This one has probably gone quiet.`
+                    : job.followedUpAt ? `You followed up ${timeAgo(job.followedUpAt)}.` : "No follow-up needed yet."}
+              </span>
+              <Button size="sm" variant="ghost" icon={<MailPlus className="size-3.5" />} onClick={() => setComposing(true)}>
+                {followUpKind === "feedback" ? "Ask for feedback" : "Write follow-up"}
+              </Button>
+            </div>
+          ) : null}
 
           {/* Timeline */}
           <h3 className="mb-3 mt-6 text-xs font-medium uppercase tracking-wide text-muted-foreground">Timeline</h3>

@@ -69,7 +69,7 @@ export function outcomeOf(app: JobApplication, now = Date.now()): Outcome {
 
 export type Channel = "Company careers site" | "LinkedIn" | "Job boards" | "Direct / referral" | "Unknown";
 
-const JOB_BOARDS = new Set(["Indeed", "Naukri", "Wellfound", "Instahyre", "Unstop", "Internshala", "Glassdoor"]);
+const JOB_BOARDS = new Set(["Indeed", "Naukri", "Wellfound", "Instahyre", "Unstop", "Internshala", "Glassdoor", "foundit"]);
 const ASSESSMENT_TOOLS = new Set(["HackerRank", "Codility", "HackerEarth", "CodeSignal", "Mercer Mettl", "TestGorilla", "HireVue", "Karat", "Calendly", "GoodTime"]);
 
 /** Inferred from the sender of the earliest email in the application. */

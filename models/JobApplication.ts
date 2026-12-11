@@ -31,6 +31,7 @@ const JobApplicationSchema = new mongoose.Schema(
     ats: String,
     notes: { type: String, default: "" },
     archived: { type: Boolean, default: false },
+    followedUpAt: String,
     events: [EventSchema],
   },
   { timestamps: true }
@@ -56,6 +57,7 @@ export function toJobDTO(doc: any): JobApplication {
     ats: o.ats ?? null,
     notes: o.notes ?? "",
     archived: !!o.archived,
+    followedUpAt: o.followedUpAt ?? null,
     events: (o.events || []).map((e: JobApplication["events"][number]) => ({
       messageId: e.messageId,
       threadId: e.threadId,

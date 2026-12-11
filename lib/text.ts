@@ -48,7 +48,10 @@ export function extractiveSummary(text: string, maxLen = 220): string {
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l && !/^>/.test(l) && !/^on .+ wrote:$/i.test(l))
-    .join(" ");
+    .join(" ")
+    // links and tracking parameters ("lang=en&lipi=urn%3A...") are noise in a summary
+    .replace(/\b(https?:\/\/|www\.)\S+/gi, " ")
+    .replace(/\S*[=%&]\S*[=%&]\S*/g, " ");
   const sentences = normalizeWhitespace(cleaned).match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [];
   const out: string[] = [];
   for (const raw of sentences) {

@@ -116,6 +116,7 @@ export function mergeDetection(
     ats: det.ats,
     notes: "",
     archived: false,
+    followedUpAt: null,
     events: [event],
   });
   apps.push(fresh);
@@ -127,15 +128,24 @@ export function mergeDetection(
 // ---------------------------------------------------------------------------
 
 export const FOLLOW_UP_DAYS: Partial<Record<JobStage, number>> = { applied: 21, assessment: 10, interview: 7 };
+/** After this long without a reply a nudge rarely helps, so the reminder stops. */
+export const GIVE_UP_DAYS = 60;
 
 export function daysSince(iso: string, now = Date.now()): number {
   return Math.floor((now - new Date(iso).getTime()) / 86400e3);
 }
 
+/** When the application last moved: the latest email, or the user's own follow-up if that's newer. */
+export function quietSince(app: Pick<JobApplication, "lastActivityAt" | "followedUpAt">): string {
+  return app.followedUpAt && app.followedUpAt > app.lastActivityAt ? app.followedUpAt : app.lastActivityAt;
+}
+
 /** No word from the company for a while on an application that is still open. */
 export function needsFollowUp(app: JobApplication, now = Date.now()): boolean {
   const limit = FOLLOW_UP_DAYS[app.stage];
-  return !app.archived && limit !== undefined && daysSince(app.lastActivityAt, now) >= limit;
+  if (app.archived || limit === undefined) return false;
+  const quiet = daysSince(quietSince(app), now);
+  return quiet >= limit && quiet < GIVE_UP_DAYS;
 }
 
 export function pipelineStats(apps: JobApplication[], now = Date.now()) {

@@ -48,7 +48,19 @@ const ATS_DOMAINS: [RegExp, string][] = [
   [/(^|\.)unstop\.com$/, "Unstop"],
   [/(^|\.)internshala\.com$/, "Internshala"],
   [/(^|\.)glassdoor\.com$/, "Glassdoor"],
+  [/(^|\.)(foundit|monster|monsterindia)\.(in|com)$/, "foundit"],
+  [/(^|\.)ambitionbox\.com$/, "AmbitionBox"],
 ];
+
+/**
+ * Job boards and practice platforms send far more marketing than application updates,
+ * so their emails must talk about *your* application to count (see BOARD_APPLICATION).
+ */
+export const JOB_BOARDS = new Set([
+  "LinkedIn", "Wellfound", "Indeed", "Naukri", "Instahyre", "Unstop", "Internshala", "Glassdoor", "foundit", "AmbitionBox",
+]);
+/** Senders whose marketing (contests, courses) looks like hiring mail. Real ATSs are exempt from the content check. */
+const MARKETING_PRONE = new Set([...JOB_BOARDS, "HackerRank", "HackerEarth", "CodeSignal"]);
 
 const PERSONAL_DOMAINS =
   /^(gmail|googlemail|outlook|hotmail|live|yahoo|ymail|icloud|me|aol|proton|protonmail|zoho|mail|gmx|yandex|rediffmail)\.[a-z.]+$/;
@@ -123,6 +135,16 @@ const JOB_CONTEXT =
 
 const NOT_JOB_CONTEXT =
   /\b(loan|credit card|mortgage|insurance|visa application|passport|admission|scholarship|tenancy|rental application|app store|google play)\b/;
+
+/** Learning, community and marketing content that uses hiring words ("interview prep", "coding challenge"). */
+const CONTENT_SUBJECT =
+  /\b(digest|newsletter|contests?|quiz|webinar|workshop|masterclass|bootcamp|hackathon|enrol(l)?(ment)?|trending)\b/i;
+const CONTENT_BODY =
+  /\b(enrol(l)? now|register now|win (amazing |exciting |cool )?prizes|trending posts|weekly contest|trainee program(me)?|training program(me)?|typically paid|join (our|the) (course|program|bootcamp))\b/i;
+
+/** What a job-board email must say to be about an application the user made. */
+const BOARD_APPLICATION =
+  /\b(your application (was|has been|is) (sent|submitted|received|viewed|shortlisted|under review)|you (have )?applied (for|to)|application (submitted|received|viewed|status)|(has|have) (viewed|shortlisted) your (application|profile|resume)|shortlisted|interview (with|invitation|invite|scheduled|slot)|invited you to (an? )?(interview|assessment|test)|regret to inform|not (be )?moving forward|unfortunately)\b/i;
 
 const JOB_ALERT =
   /\b(job alert|jobs? for you|jobs? matching|recommended jobs?|new jobs|jobs? (that )?match|similar jobs|is hiring|are hiring|top job picks|jobs in your area|job recommendations|matches your (profile|preferences)|explore (more )?jobs|people also (viewed|applied)|apply now)\b/;
@@ -291,6 +313,12 @@ export function detectJob(email: RawEmail): JobDetection {
 
   const contextHits = new Set((text.slice(0, 2500).match(JOB_CONTEXT) || []).map((s) => s.toLowerCase()));
   if (!ats && contextHits.size === 0) return none(["No hiring-related language"]);
+  if ((!ats || MARKETING_PRONE.has(ats)) && (CONTENT_SUBJECT.test(subject) || CONTENT_BODY.test(body.slice(0, 1500)))) {
+    return none(["Course, contest or newsletter content, not an application"]);
+  }
+  if (ats && JOB_BOARDS.has(ats) && !BOARD_APPLICATION.test(text.slice(0, 3000))) {
+    return none([`${ats} marketing, not about an application you made`]);
+  }
   if (!ats && NOT_JOB_CONTEXT.test(text.slice(0, 1500))) return none(["Looks like a non-job application"]);
 
   const matched: Partial<Record<JobStage, string>> = {};

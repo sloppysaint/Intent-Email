@@ -23,6 +23,13 @@ export class ApiError extends Error {
 
 export type JobPatch = Partial<Pick<JobApplication, "stage" | "stageLocked" | "notes" | "archived" | "company" | "role">>;
 
+export interface FollowUpRequest {
+  to: string;
+  subject: string;
+  body: string;
+  replyToMessageId: string | null;
+}
+
 export interface DataSource {
   mode: "live" | "demo";
   base: string;
@@ -34,6 +41,8 @@ export interface DataSource {
   sync(accountId: string): Promise<SyncResult>;
   updateJob(id: string, patch: JobPatch): Promise<JobApplication>;
   deleteJob(id: string): Promise<void>;
+  /** Saves a follow-up as a Gmail draft (never sends it). `draftUrl` is null in the demo. */
+  draftFollowUp(id: string, req: FollowUpRequest): Promise<{ job: JobApplication; draftUrl: string | null }>;
   removeAccount(id: string): Promise<void>;
 }
 
@@ -71,6 +80,7 @@ export const liveSource: DataSource = {
   deleteJob: async (id) => {
     await api(`/api/jobs/${id}`, { method: "DELETE" });
   },
+  draftFollowUp: (id, req) => api(`/api/jobs/${id}/follow-up`, { method: "POST", body: JSON.stringify(req) }),
   removeAccount: async (id) => {
     await api(`/api/accounts?id=${id}`, { method: "DELETE" });
   },
@@ -169,6 +179,13 @@ function createDemoSource(): DataSource {
     },
     deleteJob: async (id) => {
       apps = apps.filter((a) => a.id !== id);
+    },
+    draftFollowUp: async (id) => {
+      await wait(700);
+      const i = apps.findIndex((a) => a.id === id);
+      if (i < 0) throw new ApiError(404, "Not found");
+      apps[i] = { ...apps[i], followedUpAt: new Date().toISOString() };
+      return { job: apps[i], draftUrl: null };
     },
     removeAccount: async () => {
       throw new ApiError(400, "Not available in the demo");

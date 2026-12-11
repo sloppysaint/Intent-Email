@@ -5,15 +5,15 @@ import { AccountModel } from "@/models/Account";
 import type { EmailListItem, JobApplication, JobDetection, RawEmail, SyncResult } from "./types";
 import { classifyIntent } from "./classify";
 import { detectJob, jobSearchQuery } from "./jobs/detect";
-import { mergeDetection } from "./jobs/merge";
+import { mergeDetection, recompute } from "./jobs/merge";
 import { refineJob } from "./jobs/refine";
 import { llmAvailable } from "./llm";
 import { extractiveSummary } from "./text";
-import { getMessages, listMessageIds } from "./gmail";
+import { getMessagesPartial, listMessageIds } from "./gmail";
 import mongoose from "mongoose";
 
 // Bump when rules change so cached results are recomputed.
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 interface Insight {
   intent: EmailListItem["intent"];
@@ -104,6 +104,10 @@ export function toListItem(e: RawEmail, ins: Insight): EmailListItem {
 // ---------------------------------------------------------------------------
 
 const MAX_SYNC_MESSAGES = 300;
+const MAX_RECHECK = 100;
+// Emails fetched per sync. A rules update re-reads the whole mailbox window, which can
+// trip Gmail's per-user rate limit; the rest is picked up by the next sync.
+const MAX_FETCH_PER_SYNC = 120;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function syncJobs(userId: string, account: any, days: number): Promise<SyncResult> {
@@ -129,8 +133,35 @@ export async function syncJobs(userId: string, account: any, days: number): Prom
       .map((d) => [d.messageId, d.job])
   );
   const toFetch = ids.filter((id) => !onBoard.has(id) && (!known.has(id) || known.get(id)));
-  const fresh = await getMessages(account, toFetch);
-  const { insights, aiUsed } = await getInsights(accountId, fresh, { refineJobs: true });
+
+  // Emails already on the board that were judged by older rules get a second look,
+  // so a rules fix also cleans up applications it would no longer create.
+  const recheckIds = (await EmailInsightModel.find(
+    { accountId, messageId: { $in: [...onBoard] }, rulesVersion: { $ne: RULES_VERSION }, dismissed: { $ne: true } },
+    { messageId: 1 }
+  ).limit(MAX_RECHECK).lean<{ messageId: string }[]>()).map((d) => d.messageId);
+
+  const queue = [...recheckIds, ...toFetch];
+  const { messages: fetched, limited } = await getMessagesPartial(account, queue.slice(0, MAX_FETCH_PER_SYNC), 4);
+  const incomplete = limited || queue.length > MAX_FETCH_PER_SYNC;
+  const { insights, aiUsed } = await getInsights(accountId, fetched, { refineJobs: true });
+  const fresh = fetched.filter((e) => !onBoard.has(e.id));
+
+  const rejected = new Set(fetched.filter((e) => onBoard.has(e.id) && !insights.get(e.id)?.job?.isJob).map((e) => e.id));
+  const removed: string[] = [];
+  if (rejected.size) {
+    for (let i = apps.length - 1; i >= 0; i--) {
+      const a = apps[i];
+      if (!a.events.some((e) => rejected.has(e.messageId))) continue;
+      const events = a.events.filter((e) => !rejected.has(e.messageId));
+      const edited = a.stageLocked || a.notes.trim() || a.followedUpAt;
+      if (events.length) apps[i] = recompute({ ...a, events });
+      else if (!edited) {
+        removed.push(a.id);
+        apps.splice(i, 1);
+      }
+    }
+  }
 
   // 3. Merge job emails (oldest first) into the existing applications.
   let created = 0;
@@ -144,6 +175,7 @@ export async function syncJobs(userId: string, account: any, days: number): Prom
     if (res?.created) created++;
   }
 
+  if (removed.length) await JobApplicationModel.deleteMany({ _id: { $in: removed }, userId });
   const changed = apps.filter((a) => before.get(a.id) !== JSON.stringify(a));
   if (changed.length) {
     await JobApplicationModel.bulkWrite(
@@ -158,5 +190,5 @@ export async function syncJobs(userId: string, account: any, days: number): Prom
   }
   await AccountModel.updateOne({ _id: account._id }, { $set: { jobsLastSyncedAt: new Date() } });
 
-  return { scanned: ids.length, jobEmails, created, updated: changed.length - created, aiUsed };
+  return { scanned: ids.length, jobEmails, created, updated: changed.length - created, removed: removed.length, incomplete, aiUsed };
 }
