@@ -1,202 +1,99 @@
-# Inbox Insight AI
+# Intent: your job search, tracked from your inbox
 
-[![Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000?logo=vercel)](https://intent-aware.vercel.app/)
-[![Next.js](https://img.shields.io/badge/Built%20with-Next.js-blue?logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+Intent connects to Gmail and **builds a job-application tracker automatically**. It finds application confirmations, online assessments, interview invites, offers and rejections, groups them by company, and keeps a board up to date, with deadline countdowns and follow-up reminders.
 
+**[Try the demo →](https://intent-aware.vercel.app/demo/jobs)** (no sign-in needed: it runs the real detection engine on a sample inbox)
 
-**AI-powered Gmail dashboard for organizing, summarizing, and managing emails smarter—one-click actions, and real-time insights.**
+![Job tracker](docs/screenshots/tracker.png)
 
-🌐 [Live Demo »](https://intent-aware.vercel.app/)
+## Features
 
----
+- **Automatic pipeline.** Emails are classified into *Applied → Assessment → Interview → Offer / Rejected* and merged into one card per application.
+- **Works without AI.** The core is a deterministic rules engine: it knows 35+ hiring platforms (Greenhouse, Lever, Workday, Ashby, HackerRank, Codility, LinkedIn…) and extracts company, role, stage and deadlines. An LLM is optional and is only called when the rules are unsure.
+- **Deadline radar.** Phrases like "complete within 72 hours" or "the link expires on December 14" become countdowns on the card.
+- **Follow-up nudges.** Applications with no reply for 21 days are flagged, with a pre-written follow-up opened in Gmail compose.
+- **Corrections stick.** Drag a card to another stage, rename it, or remove it. Manual changes are never overwritten by the next sync.
+- **Smart inbox.** Every email gets a summary, a label *and the reason for that label*. You can triage with the keyboard (`j`/`k`, `e`, `s`, `u`, `#`).
+- **Light and dark themes**, responsive layout, multiple Gmail accounts.
 
-## ✨ Features
+| Application detail | Inbox |
+| --- | --- |
+| ![Application timeline](docs/screenshots/application.png) | ![Inbox](docs/screenshots/inbox.png) |
 
-- **🤖 AI Summarization** – Instant email summaries with intelligent intent detection
-- **⚡ Smart Actions** – One-click star, archive, mark as read/unread, and delete
-- **🎯 Priority & Intent Filters** – Quickly filter emails by AI-powered smart tags
-- **🔐 Secure OAuth Login** – Google sign-in with privacy and security in mind
-- **🔄 Auto-Refresh** – Emails update every 2 minutes automatically
-- **🎨 Modern UI** – Responsive design with smooth animations and intuitive UX
-- **📱 Cross-Platform** – Desktop optimized, mobile improving
+## How detection works
 
----
-
-## 🛠️ Tech Stack
-
-### Frontend & Backend
-- **Next.js** (App Router) - React framework for production
-- **TypeScript** - Type-safe development
-- **Tailwind CSS** - Utility-first CSS framework
-- **Framer Motion** - Smooth animations and transitions
-
-### Authentication & Database
-- **NextAuth.js** (Google OAuth) - Secure authentication
-- **MongoDB** - Account management and data storage
-
-### AI & APIs
-- **OpenRouter API** - AI summaries & intent classification
-- **Gmail API** - Email fetching and management
-
-### Deployment
-- **Vercel** - Serverless deployment platform
-
----
-
-## 📸 Screenshots
-
->![Landing Page](https://github.com/user-attachments/assets/c2e71787-9778-452c-a287-b13e7081549a)
-
-> ![AI Summary Example](https://github.com/user-attachments/assets/d8ca9c9d-c1a4-44d9-a190-129a3565f219)
-
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Node.js 18+ and npm
-- Google Cloud Console project with Gmail API enabled
-- MongoDB database (local or cloud)
-- OpenRouter API key
-
-### Installation
-
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/sloppysaint/Intent-Email.git
-   cd Intent-Email
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Set up environment variables:**
-   
-   Create a `.env.local` file in the root directory and add:
-   ```bash
-   # Google OAuth
-   GOOGLE_CLIENT_ID=your-google-client-id
-   GOOGLE_CLIENT_SECRET=your-google-client-secret
-   
-   # NextAuth
-   NEXTAUTH_SECRET=your-next-auth-secret
-   NEXTAUTH_URL=http://localhost:3000
-   
-   # Database
-   MONGODB_URI=your-mongodb-connection-uri
-   
-   # AI API
-   OPENROUTER_API_KEY=your-openrouter-api-key
-   # Optional: Specify a different model (default: meta-llama/llama-3.2-3b-instruct:free)
-   # OPENROUTER_MODEL=google/gemini-flash-1.5:free
-   ```
-
-4. **Set up Google OAuth:**
-   - Go to [Google Cloud Console](https://console.cloud.google.com/)
-   - Create a new project or select existing one
-   - Enable Gmail API
-   - Create OAuth 2.0 credentials
-   - Add `http://localhost:3000/api/auth/callback/google` to authorized redirect URIs
-
-5. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
-
-6. **Open your browser:**
-   
-   Visit [http://localhost:3000](http://localhost:3000) to see the application.
-
----
-
-## 🎯 Intent Categories
-
-The AI classifies emails into these categories for better organization:
-
-- **🚨 Urgent** - Time-sensitive matters requiring immediate attention
-- **📅 Meeting** - Meeting invitations, scheduling, appointments
-- **❓ Request** - Asking for information, help, approval, or action
-- **📢 Update** - Status updates, progress reports, announcements
-- **🎯 Promotion** - Marketing emails, sales offers, advertisements
-- **👤 Personal** - Personal messages, non-work related communication
-- **🎉 Social** - Social invitations, community events, networking
-- **📚 Info** - Educational content, newsletters, articles
-- **⭐ Primary** - Important business communication, official notices
-- **📁 Other** - Anything that doesn't fit other categories
-
----
-
-## 📱 Status
-
-- **Desktop UI:** ✅ Fully supported
-- **Mobile UI:** 🔄 Improving, best viewed on desktop for now
-
----
-
-## 🛡️ Privacy & Security
-
-- **🔒 No email storage** - Emails are never stored on our servers
-- **🖥️ Live processing** - All processing happens in your browser
-- **🔐 Secure OAuth** - Google-authenticated access only
-- **🚫 No tracking** - We don't track or store your personal data
-
----
-
-## 🚀 Deployment
-
-### Deploy on Vercel (Recommended)
-
-1. Fork this repository
-2. Connect your GitHub account to [Vercel](https://vercel.com)
-3. Import the project and add your environment variables
-4. Deploy!
-
-### Manual Deployment
-
-```bash
-# Build the project
-npm run build
-
-# Start production server
-npm start
+```
+Gmail ──search query──▶ candidate emails ──▶ rules engine ──▶ (unsure?) ──▶ LLM refine
+          (ATS senders +                      stage, company,               JSON mode,
+           hiring phrases,                    role, deadline,               falls back to
+           last 120 days)                     confidence                    rules on any error
+                                                     │
+                                                     ▼
+                              merge: same Gmail thread → same company + compatible role
+                                                     │
+                                                     ▼
+                         application: stage = furthest stage reached (later rejection wins),
+                         next deadline, follow-up flag, timeline
 ```
 
----
+- [`lib/jobs/detect.ts`](lib/jobs/detect.ts): rules engine (pure function, runs on the server and in the browser for the demo)
+- [`lib/jobs/merge.ts`](lib/jobs/merge.ts): groups emails into applications and derives stage, deadlines and follow-ups
+- [`lib/jobs/refine.ts`](lib/jobs/refine.ts): optional LLM pass for low-confidence results
+- [`lib/insights.ts`](lib/insights.ts): caching and incremental sync. Each email is analysed once, and removed applications are remembered so they aren't recreated.
 
-## 🤝 Contributing
+The detector is covered by tests over a fixture inbox that includes deliberate traps: job alerts, "interview tips" newsletters, loan applications and promotional "offers".
 
-This is an ongoing hobby project! We welcome contributions from the community.
+```bash
+npm test
+```
 
-### How to Contribute
+## Tech stack
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Next.js 15 (App Router) · TypeScript · Tailwind CSS v4 · NextAuth (Google OAuth) · MongoDB / Mongoose · Gmail REST API · Vitest · optional OpenAI-compatible LLM (Groq / OpenRouter / OpenAI)
 
-### Feedback
+## Security and privacy
 
-If you try the application, please [fill this feedback form]([https://forms.gle/your-feedback-form](https://docs.google.com/forms/d/e/1FAIpQLSdvmg6Bp2UBI5yCyQ3Uw9rk-SRoe7YBEqE-QL26hBWplW1dIg/viewform?usp=sharing&ouid=115444399039218477109)) and share your thoughts or ideas.
+- OAuth access and refresh tokens are **stored server-side only** and never sent to the browser. All Gmail calls go through authenticated API routes that check the account belongs to the signed-in user.
+- Full email bodies are not stored. Only derived data (labels, short summaries, application details) is cached, and disconnecting an account deletes it.
+- Email HTML is rendered in a sandboxed iframe with scripts disabled and a restrictive CSP.
+- Email content sent to an LLM is wrapped in a prompt that treats it as untrusted data, and the model's output can only fill typed fields.
 
----
+## Running locally
 
+1. **Google OAuth:** in Google Cloud Console, enable the Gmail API, create an OAuth client (Web), and add `http://localhost:3000/api/auth/callback/google` as a redirect URI. While the consent screen is in *Testing*, add your Gmail address as a test user.
+2. **MongoDB:** create a free Atlas cluster and copy its connection string.
+3. Configure and run:
 
-## 🙏 Acknowledgments
+```bash
+cp .env.example .env.local   # fill in the values
+npm install
+npm run dev                  # http://localhost:3000
+npm run check:live           # optional: verifies MongoDB + LLM credentials
+```
 
-- Built with ❤️ using modern web technologies
-- AI powered by OpenRouter API
-- Deployed on Vercel's amazing platform
-- Icons and animations by Framer Motion
+## Project structure
 
----
+```
+app/
+  page.tsx                 landing page (preview board generated by the real engine)
+  dashboard/               signed-in app: inbox + job tracker
+  demo/                    same UI on an in-browser sample inbox
+  api/                     accounts, emails, jobs, jobs/sync
+  components/              AppShell, inbox/, jobs/, ui/
+lib/
+  jobs/                    detect, merge, refine
+  classify.ts              inbox intent rules
+  gmail.ts                 Gmail client (token refresh, parsing)
+  insights.ts              caching + sync
+  demo/emails.ts           fixture inbox (also used by tests)
+models/                    Account, EmailInsight, JobApplication
+tests/                     detector + merge tests
+```
 
+## Roadmap
 
-<div align="center">
-  <p>Made with ❤️ by <a href="https://github.com/sloppysaint">@sloppysaint</a></p>
-  <p>⭐ Star this repo if you found it helpful!</p>
-</div>
+- Gmail push notifications (Pub/Sub) instead of polling
+- Write labels back to Gmail so stages show up in the Gmail mobile app
+- Email/Telegram alerts for interviews and deadlines
+- Evaluation report: rules vs. LLM accuracy on a labelled dataset
+- MCP server so AI agents can query your pipeline
